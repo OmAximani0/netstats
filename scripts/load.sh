@@ -30,5 +30,10 @@ if [ ! -e "/dev/netstats" ]; then
     exit 1
 fi
 
+if getent group netstats >/dev/null 2>&1; then
+    sudo chgrp netstats /dev/netstats 2>/dev/null || true
+    sudo chmod 0660 /dev/netstats 2>/dev/null || true
+fi
+
 echo "==> [NetStats Load] netstats module loaded successfully. Device node ready at /dev/netstats:"
 ls -l /dev/netstats

@@ -9,6 +9,13 @@ struct netstats_file_ctx {
     u64 last_seq;
 };
 
+static char *netstats_devnode(const struct device *dev, umode_t *mode)
+{
+    if (mode)
+        *mode = 0660;
+    return NULL;
+}
+
 static dev_t dev_num;
 static struct cdev netstats_cdev;
 static struct class *netstats_class;
@@ -183,6 +190,7 @@ int netstats_device_init(void)
         pr_err("netstats: class_create failed: %d\n", ret);
         goto err_cdev_del;
     }
+    netstats_class->devnode = netstats_devnode;
 
     /* 4. Create device node /dev/netstats */
     netstats_device = device_create(netstats_class, NULL, dev_num, NULL, NETSTATS_DEVICE_NAME);

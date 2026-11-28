@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+echo "==> [NetStats Unload] Stopping backend server if running..."
+pkill -f "backend/server.py" || true
+
 echo "==> [NetStats Unload] Checking if netstats module is loaded..."
 if lsmod | grep -q "^netstats "; then
     echo "==> [NetStats Unload] Removing netstats module..."
