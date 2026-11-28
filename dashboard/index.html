@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NetStats — Linux Kernel Network Traffic Monitor</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Offline/Error Alert Banner -->
+  <div id="alert-banner" class="alert-banner hidden">
+    <div class="alert-content">
+      <span class="alert-icon">⚠️</span>
+      <span id="alert-message">Kernel module is not loaded or /dev/netstats is unavailable.</span>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-brand">
+        <div class="logo-badge">NS</div>
+        <div>
+          <h1>NetStats</h1>
+          <p class="subtitle">Kernel-Level IPv4 Netfilter Traffic Monitor</p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="status-indicator" id="status-indicator">
+          <span class="status-dot"></span>
+          <span class="status-text" id="status-text">Connecting...</span>
+        </div>
+
+        <div class="control-group">
+          <label for="interval-select">Interval:</label>
+          <select id="interval-select" title="Sampling Interval">
+            <option value="250">250 ms</option>
+            <option value="500">500 ms</option>
+            <option value="1000" selected>1000 ms</option>
+            <option value="2000">2000 ms</option>
+            <option value="5000">5000 ms</option>
+          </select>
+        </div>
+
+        <button id="poll-toggle-btn" class="btn btn-secondary" title="Pause / Resume Live Updates">Pause</button>
+        <button id="reset-btn" class="btn btn-danger" title="Reset Kernel Statistics">Reset Stats</button>
+      </div>
+    </header>
+
+    <!-- Overview KPI Grid -->
+    <section class="section">
+      <h2 class="section-title">Live Metrics Overview</h2>
+      <div class="kpi-grid">
+        <div class="kpi-card rx-card">
+          <div class="kpi-header">
+            <span class="kpi-label">RX Throughput</span>
+            <span class="kpi-badge">Incoming</span>
+          </div>
+          <div class="kpi-value" id="kpi-rx-throughput">0.00 <span class="kpi-unit">Mbps</span></div>
+          <div class="kpi-footer">
+            <span id="kpi-rx-pps">0</span> pps
+          </div>
+        </div>
+
+        <div class="kpi-card tx-card">
+          <div class="kpi-header">
+            <span class="kpi-label">TX Throughput</span>
+            <span class="kpi-badge">Outgoing</span>
+          </div>
+          <div class="kpi-value" id="kpi-tx-throughput">0.00 <span class="kpi-unit">Mbps</span></div>
+          <div class="kpi-footer">
+            <span id="kpi-tx-pps">0</span> pps
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-label">Total RX Packets</span>
+          </div>
+          <div class="kpi-value" id="kpi-rx-packets">0</div>
+          <div class="kpi-footer">
+            Bytes: <span id="kpi-rx-bytes">0 B</span>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-label">Total TX Packets</span>
+          </div>
+          <div class="kpi-value" id="kpi-tx-packets">0</div>
+          <div class="kpi-footer">
+            Bytes: <span id="kpi-tx-bytes">0 B</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real-Time Time-Series Charts -->
+    <section class="section">
+      <h2 class="section-title">Real-Time Traffic History (Last 60 Samples)</h2>
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div class="chart-title">Throughput (Mbps)</div>
+            <div class="chart-legend">
+              <span class="legend-item"><span class="legend-color color-rx"></span> RX</span>
+              <span class="legend-item"><span class="legend-color color-tx"></span> TX</span>
+            </div>
+          </div>
+          <div class="canvas-wrapper">
+            <canvas id="chart-throughput"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <div class="chart-title">Packet Rate (Packets / Second)</div>
+            <div class="chart-legend">
+              <span class="legend-item"><span class="legend-color color-rx"></span> RX</span>
+              <span class="legend-item"><span class="legend-color color-tx"></span> TX</span>
+            </div>
+          </div>
+          <div class="canvas-wrapper">
+            <canvas id="chart-packets"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Protocol Breakdown & System Details -->
+    <section class="section">
+      <div class="details-grid">
+        <!-- Protocol Breakdown -->
+        <div class="card protocol-card">
+          <div class="chart-header">
+            <div class="chart-title">IPv4 Protocol Breakdown</div>
+          </div>
+          <div class="protocol-content">
+            <div class="canvas-donut-wrapper">
+              <canvas id="chart-protocols"></canvas>
+            </div>
+            <div class="protocol-table-wrapper">
+              <table class="protocol-table">
+                <thead>
+                  <tr>
+                    <th>Protocol</th>
+                    <th>Packets</th>
+                    <th>Bytes</th>
+                    <th>Share</th>
+                  </tr>
+                </thead>
+                <tbody id="protocol-table-body">
+                  <tr><td>TCP</td><td id="proto-tcp-pkts">0</td><td id="proto-tcp-bytes">0 B</td><td id="proto-tcp-share">0%</td></tr>
+                  <tr><td>UDP</td><td id="proto-udp-pkts">0</td><td id="proto-udp-bytes">0 B</td><td id="proto-udp-share">0%</td></tr>
+                  <tr><td>ICMP</td><td id="proto-icmp-pkts">0</td><td id="proto-icmp-bytes">0 B</td><td id="proto-icmp-share">0%</td></tr>
+                  <tr><td>Other</td><td id="proto-other-pkts">0</td><td id="proto-other-bytes">0 B</td><td id="proto-other-share">0%</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- System & ABI Status -->
+        <div class="card sysinfo-card">
+          <div class="chart-header">
+            <div class="chart-title">Kernel Driver & Architecture</div>
+          </div>
+          <div class="sysinfo-list">
+            <div class="sysinfo-item">
+              <span class="sysinfo-label">Character Device</span>
+              <span class="sysinfo-val">/dev/netstats (0660)</span>
+            </div>
+            <div class="sysinfo-item">
+              <span class="sysinfo-label">Driver Version</span>
+              <span class="sysinfo-val" id="info-driver-version">-</span>
+            </div>
+            <div class="sysinfo-item">
+              <span class="sysinfo-label">ABI Version</span>
+              <span class="sysinfo-val" id="info-abi-version">-</span>
+            </div>
+            <div class="sysinfo-item">
+              <span class="sysinfo-label">Netfilter Hooks</span>
+              <span class="sysinfo-val">NF_INET_LOCAL_IN / LOCAL_OUT</span>
+            </div>
+            <div class="sysinfo-item">
+              <span class="sysinfo-label">Latest Snapshot Seq</span>
+              <span class="sysinfo-val" id="info-sample-seq">0</span>
+            </div>
+            <div class="sysinfo-item">
+              <span class="sysinfo-label">Last Updated</span>
+              <span class="sysinfo-val" id="info-last-updated">Never</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <p>NetStats — Lightweight Linux Kernel Network Traffic Statistics Monitor • Vagrant Ubuntu 24.04</p>
+    </footer>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
