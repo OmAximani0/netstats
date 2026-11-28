@@ -50,10 +50,31 @@ static long netstats_ioctl(struct file *file, unsigned int cmd, unsigned long ar
         return 0;
     }
 
-    case NETSTATS_IOC_GET_STATS:
-    case NETSTATS_IOC_RESET_STATS:
+    case NETSTATS_IOC_GET_STATS: {
+        struct netstats_snapshot snap;
+
+        memset(&snap, 0, sizeof(snap));
+        snap.version = NETSTATS_ABI_VERSION;
+        snap.interval_ms = NETSTATS_DEFAULT_INTERVAL_MS;
+        snap.timestamp_ns = ktime_get_real_ns();
+        snap.sample_seq = 0;
+
+        netstats_stats_get_cumulative(&snap.cumulative);
+
+        if (copy_to_user(argp, &snap, sizeof(snap)))
+            return -EFAULT;
+
+        return 0;
+    }
+
+    case NETSTATS_IOC_RESET_STATS: {
+        netstats_stats_reset();
+        pr_info("netstats: Statistics reset by user request\n");
+        return 0;
+    }
+
     case NETSTATS_IOC_SET_INTERVAL:
-        /* To be populated in Stage 4 & Stage 5 */
+        /* To be populated with timer in Stage 5 */
         return -ENOSYS;
 
     default:
