@@ -1,0 +1,42 @@
+# Vagrant
+.vagrant/
+
+# Kernel build artifacts
+*.ko
+*.o
+*.mod
+*.mod.c
+*.mod.o
+*.cmd
+modules.order
+Module.symvers
+.tmp_versions/
+kernel/.tmp_versions/
+kernel/*.ko
+kernel/*.o
+kernel/*.mod*
+kernel/*.cmd
+kernel/modules.order
+kernel/Module.symvers
+
+# Binaries
+tools/netstats_cli
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+
+# OS and Editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
