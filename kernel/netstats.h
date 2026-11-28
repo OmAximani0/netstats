@@ -21,6 +21,7 @@
 #include <linux/netfilter_ipv4.h>
 #include <linux/ip.h>
 #include <linux/skbuff.h>
+#include <linux/poll.h>
 
 #include "netstats_uapi.h"
 
@@ -45,5 +46,15 @@ void netstats_stats_get_cumulative(struct netstats_counters *out);
 /* Netfilter hook management */
 int netstats_netfilter_init(void);
 void netstats_netfilter_exit(void);
+
+/* Sampling timer management */
+int netstats_timer_init(void);
+void netstats_timer_exit(void);
+int netstats_timer_set_interval(u32 ms);
+u32 netstats_timer_get_interval(void);
+void netstats_timer_get_latest_snapshot(struct netstats_snapshot *snap);
+void netstats_timer_on_reset(void);
+wait_queue_head_t *netstats_timer_get_waitq(void);
+u64 netstats_timer_get_seq(void);
 
 #endif /* _NETSTATS_H */

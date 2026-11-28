@@ -23,17 +23,29 @@ static int __init netstats_init(void)
     ret = netstats_netfilter_init();
     if (ret) {
         pr_err("netstats: Failed to initialize netfilter hooks: %d\n", ret);
-        netstats_device_exit();
-        return ret;
+        goto err_device_exit;
     }
 
-    pr_info("netstats: Module loaded and packet hooks active\n");
+    ret = netstats_timer_init();
+    if (ret) {
+        pr_err("netstats: Failed to initialize sampling timer: %d\n", ret);
+        goto err_netfilter_exit;
+    }
+
+    pr_info("netstats: Module fully initialized (hooks and timer active)\n");
     return 0;
+
+err_netfilter_exit:
+    netstats_netfilter_exit();
+err_device_exit:
+    netstats_device_exit();
+    return ret;
 }
 
 static void __exit netstats_exit(void)
 {
     pr_info("netstats: Unloading NetStats module\n");
+    netstats_timer_exit();
     netstats_netfilter_exit();
     netstats_device_exit();
     pr_info("netstats: Module unloaded cleanly\n");

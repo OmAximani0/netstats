@@ -5,6 +5,10 @@
 
 #include "netstats.h"
 
+struct netstats_file_ctx {
+    u64 last_seq;
+};
+
 static dev_t dev_num;
 static struct cdev netstats_cdev;
 static struct class *netstats_class;
@@ -12,6 +16,15 @@ static struct device *netstats_device;
 
 static int netstats_open(struct inode *inode, struct file *file)
 {
+    struct netstats_file_ctx *ctx;
+
+    ctx = kzalloc(sizeof(*ctx), GFP_KERNEL);
+    if (!ctx)
+        return -ENOMEM;
+
+    ctx->last_seq = 0;
+    file->private_data = ctx;
+
     pr_debug("netstats: Device opened by pid %d (%s)\n",
              current->pid, current->comm);
     return 0;
@@ -19,14 +32,58 @@ static int netstats_open(struct inode *inode, struct file *file)
 
 static int netstats_release(struct inode *inode, struct file *file)
 {
+    if (file->private_data) {
+        kfree(file->private_data);
+        file->private_data = NULL;
+    }
+
     pr_debug("netstats: Device closed by pid %d (%s)\n",
              current->pid, current->comm);
     return 0;
 }
 
+static ssize_t netstats_read(struct file *file, char __user *buf, size_t count, loff_t *ppos)
+{
+    struct netstats_snapshot snap;
+    struct netstats_file_ctx *ctx = file->private_data;
+
+    if (*ppos >= sizeof(snap))
+        return 0;
+
+    if (count == 0)
+        return 0;
+
+    netstats_timer_get_latest_snapshot(&snap);
+    if (ctx)
+        ctx->last_seq = snap.sample_seq;
+
+    if (count > sizeof(snap) - *ppos)
+        count = sizeof(snap) - *ppos;
+
+    if (copy_to_user(buf, ((char *)&snap) + *ppos, count))
+        return -EFAULT;
+
+    *ppos += count;
+    return count;
+}
+
+static __poll_t netstats_poll(struct file *file, struct poll_table_struct *wait)
+{
+    struct netstats_file_ctx *ctx = file->private_data;
+    __poll_t mask = 0;
+
+    poll_wait(file, netstats_timer_get_waitq(), wait);
+
+    if (ctx && netstats_timer_get_seq() > ctx->last_seq)
+        mask |= EPOLLIN | EPOLLRDNORM;
+
+    return mask;
+}
+
 static long netstats_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
     void __user *argp = (void __user *)arg;
+    struct netstats_file_ctx *ctx = file->private_data;
 
     if (_IOC_TYPE(cmd) != NETSTATS_IOC_MAGIC) {
         pr_debug("netstats: Invalid IOCTL magic: 0x%x\n", _IOC_TYPE(cmd));
@@ -41,7 +98,7 @@ static long netstats_ioctl(struct file *file, unsigned int cmd, unsigned long ar
         info.abi_version = NETSTATS_ABI_VERSION;
         info.min_interval_ms = NETSTATS_MIN_INTERVAL_MS;
         info.max_interval_ms = NETSTATS_MAX_INTERVAL_MS;
-        info.cur_interval_ms = NETSTATS_DEFAULT_INTERVAL_MS;
+        info.cur_interval_ms = netstats_timer_get_interval();
         strscpy(info.driver_version, NETSTATS_DRIVER_VERSION, sizeof(info.driver_version));
 
         if (copy_to_user(argp, &info, sizeof(info)))
@@ -54,12 +111,9 @@ static long netstats_ioctl(struct file *file, unsigned int cmd, unsigned long ar
         struct netstats_snapshot snap;
 
         memset(&snap, 0, sizeof(snap));
-        snap.version = NETSTATS_ABI_VERSION;
-        snap.interval_ms = NETSTATS_DEFAULT_INTERVAL_MS;
-        snap.timestamp_ns = ktime_get_real_ns();
-        snap.sample_seq = 0;
-
-        netstats_stats_get_cumulative(&snap.cumulative);
+        netstats_timer_get_latest_snapshot(&snap);
+        if (ctx)
+            ctx->last_seq = snap.sample_seq;
 
         if (copy_to_user(argp, &snap, sizeof(snap)))
             return -EFAULT;
@@ -69,13 +123,19 @@ static long netstats_ioctl(struct file *file, unsigned int cmd, unsigned long ar
 
     case NETSTATS_IOC_RESET_STATS: {
         netstats_stats_reset();
+        netstats_timer_on_reset();
         pr_info("netstats: Statistics reset by user request\n");
         return 0;
     }
 
-    case NETSTATS_IOC_SET_INTERVAL:
-        /* To be populated with timer in Stage 5 */
-        return -ENOSYS;
+    case NETSTATS_IOC_SET_INTERVAL: {
+        __u32 interval_ms;
+
+        if (copy_from_user(&interval_ms, argp, sizeof(interval_ms)))
+            return -EFAULT;
+
+        return netstats_timer_set_interval(interval_ms);
+    }
 
     default:
         pr_debug("netstats: Unrecognized IOCTL cmd: 0x%x\n", cmd);
@@ -87,6 +147,8 @@ static const struct file_operations netstats_fops = {
     .owner          = THIS_MODULE,
     .open           = netstats_open,
     .release        = netstats_release,
+    .read           = netstats_read,
+    .poll           = netstats_poll,
     .unlocked_ioctl = netstats_ioctl,
 #ifdef CONFIG_COMPAT
     .compat_ioctl   = netstats_ioctl,
