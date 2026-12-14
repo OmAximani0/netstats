@@ -1,4 +1,4 @@
-.PHONY: all build clean load unload status start-dashboard run-demo vm-up vm-ssh vm-halt vm-destroy
+.PHONY: all build clean load unload status start-dashboard run-demo render-animation vm-up vm-ssh vm-halt vm-destroy
 
 all: build
 
@@ -23,6 +23,9 @@ start-dashboard:
 
 run-demo:
 	@./scripts/run-demo.sh
+
+render-animation:
+	@.venv/bin/python animation/render.py
 
 vm-up:
 	vagrant up --provider=virtualbox

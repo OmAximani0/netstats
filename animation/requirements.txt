@@ -1,0 +1,7 @@
+# Dependencies for the NetStats 3b1b/manim (ManimGL) explainer animation
+# System packages required on Ubuntu/Debian:
+#   sudo apt-get install -y libpango1.0-dev libcairo2-dev pkg-config ffmpeg
+
+manimgl>=1.7.2
+setuptools<81
+edge-tts>=7.0.0

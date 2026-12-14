@@ -1,0 +1,30 @@
+directories:
+  mirror_module_path: False
+  base: "animation"
+  subdirs:
+    output: "videos"
+    raster_images: "raster_images"
+    vector_images: "vector_images"
+    sounds: "sounds"
+    data: "data"
+    downloads: "downloads"
+
+camera:
+  resolution: (1280, 720)
+  background_color: "#0F172A"
+  fps: 30
+  background_opacity: 1.0
+
+file_writer:
+  ffmpeg_bin: "ffmpeg"
+  video_codec: "libx264"
+  pixel_format: "yuv420p"
+
+text:
+  font: "DejaVu Sans"
+  alignment: "LEFT"
+
+scene:
+  show_animation_progress: False
+  leave_progress_bars: False
+  default_wait_time: 1.0
