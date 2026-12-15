@@ -40,3 +40,7 @@ Thumbs.db
 *~
 .idea/
 .vscode/
+
+# Animation rendered videos & cached voiceover audio
+animation/videos/
+animation/sounds/
